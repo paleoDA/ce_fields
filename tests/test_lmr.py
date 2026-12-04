@@ -11,8 +11,18 @@ import os
 import pytest
 import numpy as np
 import xarray as xr
+from pathlib import Path
 from ce_fields.lmr import LMR, load_available_vars
 from ce_fields.data_config import DataConfig
+
+
+def _have_4dvar():
+    """True if the LMR-4Dvar_2026 files are configured and present here."""
+    try:
+        pattern = Path(DataConfig().get_file_path('lmr_4dvar_2026_sst_mean'))
+    except FileNotFoundError:
+        return False
+    return any(pattern.parent.glob(pattern.name))
 
 
 class TestLoadAvailableVars:
@@ -55,6 +65,7 @@ class TestLMRClass:
         assert LMR.VERSION_MAP['v2.1'] == 'lmr_v2_1'
         assert LMR.VERSION_MAP['seasonal'] == 'lmr_seasonal'
         assert LMR.VERSION_MAP['online'] == 'lmr_online'
+        assert LMR.VERSION_MAP['4Dvar_2026'] == 'lmr_4dvar_2026'
 
     def test_temperature_vars(self):
         """Test that temperature variable list is defined."""
@@ -190,6 +201,32 @@ class TestLMRClass:
         """Test error handling for invalid version."""
         with pytest.raises(ValueError, match="Unknown LMR version"):
             LMR.from_version('invalid_version')
+
+    @pytest.mark.skipif(not _have_4dvar(), reason="LMR-4Dvar_2026 files not found")
+    def test_4dvar_2026(self):
+        """LMR-4Dvar_2026: five prior-model reconstructions along `model`."""
+        models = ['CCSM4', 'CESM-LME', 'MPI-ESM-P', 'MPI-ESM1-2-LR', 'MRI-ESM2-0']
+        q = LMR.from_version('4Dvar_2026', variable='sst', annualize=False,
+                             time_slice=(-500, -499))
+        assert q.data.dims == ('model', 'time', 'lat', 'lon')
+        assert list(q.data['model'].values) == models
+        assert q.data.sizes['time'] == 8    # quarterly, astronomical years
+        assert q.data['time'].values[0] == -500.0
+        assert list(q.data['season'].values[:4]) == ['DJF', 'MAM', 'JJA', 'SON']
+
+        a = LMR.from_version('4Dvar_2026', variable='sst', time_slice=(-500, -499))
+        assert a.data.dims == ('model', 'year', 'lat', 'lon')
+        xr.testing.assert_allclose(
+            a.data.isel(year=0).drop_vars(['year', 'season'], errors='ignore'),
+            q.data.isel(time=slice(0, 4)).mean('time').drop_vars('season', errors='ignore'))
+
+        g = LMR.from_version('4Dvar_2026', variable='gmst', time_slice=(1900, 1901))
+        assert g.data.dims == ('model', 'year')
+
+    def test_4dvar_2026_invalid(self):
+        """LMR-4Dvar_2026 has no ensemble members or unlisted variables."""
+        with pytest.raises(ValueError, match="must be one of"):
+            LMR.from_version('4Dvar_2026', variable='pr')
 
     def test_from_version_invalid_variable(self):
         """Test error handling for unsupported variable."""

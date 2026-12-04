@@ -140,11 +140,26 @@ class LMR:
     INDICES_VARS = ['glob_mean', 'nh', 'sh', 'europe']
 
     # Config key prefix per version (append _tas_mean / _tas_ens / _gmst to get full key)
-    # Ordered by publication date: v2.1 (2019), online (2021), seasonal (2025)
+    # Ordered by publication date: v2.1 (2019), online (2021), seasonal (2025),
+    # 4Dvar_2026 (preliminary LMR4D-Var v0.1, Meng et al. 2026)
     VERSION_MAP = {
         'v2.1': 'lmr_v2_1',
         'online': 'lmr_online',
         'seasonal': 'lmr_seasonal',
+        '4Dvar_2026': 'lmr_4dvar_2026',
+    }
+
+    # Quarterly products (seasonal, 4Dvar_2026) stamp each season on its
+    # middle month
+    QUARTER_SEASONS = {1: 'DJF', 4: 'MAM', 7: 'JJA', 10: 'SON'}
+
+    # LMR4D-Var fields: user-facing variable -> netCDF variable name. Each
+    # config key (<prefix>_<variable>_mean) globs one file per LIM prior model.
+    FIELDS_4DVAR = {
+        'tas': 'tas',
+        'sst': 'tos',
+        'ohc300': 'ohc300',
+        'ohc300_2000': 'ohc2000',
     }
 
     def __init__(self, data: xr.DataArray, version: str, variable: str):
@@ -178,11 +193,20 @@ class LMR:
         Parameters
         ----------
         version : str, optional
-            LMR version to load. Options: 'v2.1', 'seasonal', 'online'. Default 'seasonal'.
+            LMR version to load. Options: 'v2.1', 'seasonal', 'online',
+            '4Dvar_2026'. Default 'seasonal'.
         variable : str, optional
             Variable to load:
             - 'tas'  : spatial temperature field (ensemble mean, or members when load_members=True)
             - 'gmst' : global mean surface temperature ensemble
+            '4Dvar_2026' also offers 'sst', 'ohc300' and 'ohc300_2000'
+            (ocean heat content of the 0-300 m and 300-2000 m layers, J m-2).
+            Its fields carry a `model` dimension: one reconstruction per
+            LIM prior (CCSM4, CESM-LME, MPI-ESM-P, MPI-ESM1-2-LR,
+            MRI-ESM2-0), each the original mean reconstruction, with its own
+            anomaly reference. Their spread measures sensitivity to the
+            prior, not the full posterior uncertainty. Its 'gmst' is the
+            area-weighted mean of the tas field, per model.
             Default 'tas'.
         annualize : bool, optional
             If True, convert sub-annual data to annual means. Default True.
@@ -193,6 +217,11 @@ class LMR:
             calendar year. With annualize=False, seasonal data keep this
             native resolution on a decimal-year `time` axis; seasonal gmst
             also carries a `season` coordinate ('DJF', 'MAM', 'JJA', 'SON').
+            4Dvar_2026 follows the same convention (Jan = DJF, Apr = MAM,
+            Jul = JJA, Oct = SON; Z. Meng, pers. comm.), in astronomical
+            years (-500 = 501 BCE), so its annual mean also runs Dec-Nov;
+            with annualize=False its fields and gmst carry a `season`
+            coordinate.
             No effect for v2.1 and online gmst, which are already annual.
         time_slice : tuple, optional
             Tuple of (start_year, end_year), inclusive of every time step in
@@ -227,11 +256,36 @@ class LMR:
         if version not in cls.VERSION_MAP:
             raise ValueError(f"Unknown LMR version: {version}. "
                            f"Must be one of {list(cls.VERSION_MAP.keys())}")
-        if variable not in ('tas', 'gmst'):
+        if version == '4Dvar_2026':
+            allowed = (*cls.FIELDS_4DVAR, 'gmst')
+            if variable not in allowed:
+                raise ValueError(f"variable must be one of {allowed} for "
+                                 f"version '{version}', got '{variable}'")
+        elif variable not in ('tas', 'gmst'):
             raise ValueError(f"variable must be 'tas' or 'gmst', got '{variable}'")
 
         config = DataConfig()
         prefix = cls.VERSION_MAP[version]   # e.g. 'lmr_v2_1'
+
+        if version == '4Dvar_2026':
+            if load_members:
+                raise NotImplementedError(
+                    "LMR4D-Var v0.1 provides one mean reconstruction per prior "
+                    "model (the `model` dimension), not ensemble members.")
+            field = 'tas' if variable == 'gmst' else variable
+            filepath = config.get_file_path(f'{prefix}_{field}_mean')
+            print(f"Loading LMR {version} {field} from: {filepath}")
+            data = cls._load_4dvar(filepath, cls.FIELDS_4DVAR[field], annualize)
+            if variable == 'gmst':
+                w = np.cos(np.deg2rad(data.lat))
+                data = data.weighted(w).mean(['lat', 'lon'])
+                data.name = 'gmst'
+                data.attrs['long_name'] = 'Global mean surface temperature anomaly (area-weighted tas)'
+                data.attrs['units'] = 'degC'
+            actual_var = variable
+            if time_slice is not None:
+                data = cls._slice_time(data, time_slice, version)
+            return cls(data, version, actual_var)
 
         if variable == 'gmst':
             filepath = config.get_file_path(f'{prefix}_gmst')
@@ -302,9 +356,47 @@ class LMR:
             else:
                 ds = xr.open_dataset(fp, decode_times=cftime_coder)
             gmt = ds['GMT']
-            seasons = {1: 'DJF', 4: 'MAM', 7: 'JJA', 10: 'SON'}
-            gmt = gmt.assign_coords(season=('time', [seasons[m] for m in gmt['time'].dt.month.values]))
+            gmt = gmt.assign_coords(season=('time', [cls.QUARTER_SEASONS[m]
+                                                     for m in gmt['time'].dt.month.values]))
             return cls._process_time_dimension(gmt, version, annualize)
+
+    @classmethod
+    def _load_4dvar(cls, filepath, var: str, annualize: bool) -> xr.DataArray:
+        """
+        Load an LMR4D-Var field, one file per LIM prior model, lazily.
+
+        Parameters
+        ----------
+        filepath : str or Path
+            Glob matching the per-model files of one variable (e.g. tas/*.nc)
+        var : str
+            netCDF variable name ('tas', 'tos', 'ohc300', 'ohc2000')
+        annualize : bool
+            Whether to average the four quarters labeled with each year
+
+        Returns
+        -------
+        xr.DataArray
+            (model, time, lat, lon), time in decimal astronomical years, or
+            (model, year, lat, lon) when annualized
+        """
+        files = sorted(Path(filepath).parent.glob(Path(filepath).name))
+        if not files:
+            raise FileNotFoundError(f"No LMR4D-Var files match {filepath}")
+
+        cftime_coder = xr.coders.CFDatetimeCoder(use_cftime=True)
+        fields = []
+        for f in files:
+            ds = xr.open_dataset(f, decode_times=cftime_coder, chunks={'time': 512})  # 32 stored chunks
+            da = ds[var].drop_vars(['year_ce', 'month_label', 'quarter_label'],
+                                   errors='ignore')
+            fields.append(da.expand_dims(model=[ds.attrs.get('model_label', f.stem)]))
+        data = xr.concat(fields, dim='model', combine_attrs='drop_conflicts')
+        # Quarters are stamped on their middle month (Z. Meng, pers. comm.)
+        data = data.assign_coords(season=('time', [cls.QUARTER_SEASONS[m]
+                                                   for m in data['time'].dt.month.values]))
+        print(f"Loading variable: {var} for models {list(data['model'].values)}")
+        return cls._process_time_dimension(data, '4Dvar_2026', annualize)
 
     @classmethod
     def _load_ensemble_members(cls, filepath: str, combine: str, annualize: bool,

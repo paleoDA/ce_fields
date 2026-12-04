@@ -58,6 +58,20 @@ Reconstructions:
 from ce_fields import LMR, Neukom2019
 ```
 
+LMR-4Dvar_2026 is LMR4D-Var v0.1, a **preliminary** release meant for
+methodological validation, not the final product. It has one reconstruction
+per LIM prior model, stacked along a `model` dimension. Their spread shows
+sensitivity to the prior, not the full posterior uncertainty, and each keeps
+its own anomaly reference. Besides `tas` and `gmst` (area-weighted from `tas`),
+it offers `sst`, `ohc300` and `ohc300_2000`. Years are astronomical (-500 = 501 BCE).
+As in LMR Seasonal, quarters are stamped on their middle month (Jan = DJF,
+Apr = MAM, Jul = JJA, Oct = SON), so annual means run December to November:
+
+```python
+sst = LMR.from_version('4Dvar_2026', variable='sst')      # (model, year, lat, lon)
+gmst = LMR.from_version('4Dvar_2026', variable='gmst', annualize=False)  # quarterly
+```
+
 Everything public is importable from the package itself (`from ce_fields import ...`).
 
 Instrumental products are loaded by **explicit version**. There is no default
@@ -104,6 +118,7 @@ can be rebuilt without them.
 | LMR v2.1 ([Tardif et al., 2019](https://doi.org/10.5194/cp-15-1251-2019)) | `lmr_data` | `LMRv2.1/`: gridded ensemble mean and spread, GMST ensemble | 2.3 GB (GMST only: 12 MB) | NCEI Paleoclimatology, <https://www.atmos.uw.edu/~hakim/lmr/> |
 | LMR Online ([Perkins and Hakim, 2021](https://doi.org/10.1029/2020PA003959)) | `lmr_data` | `LMRonline/…/`: gridded ensemble mean and variance, GMST indices | 1.4 GB (GMST only: 153 MB) | NCEI Paleoclimatology, <https://www.atmos.uw.edu/~hakim/lmr/> |
 | LMR Seasonal ([Meng et al., 2025](https://doi.org/10.1175/JCLI-D-25-0048.1)) | `lmr_data` | `LMR_seasonal/`: gridded ensemble mean, GMST ensemble | 0.6 GB (GMST only: 29 MB) | <https://atmos.uw.edu/~zilumeng/LMR_Seasonal/data/> |
+| LMR-4Dvar_2026: LMR4D-Var v0.1, a preliminary release ([Meng et al., 2026](https://doi.org/10.48550/arXiv.2608.19469)) | `lmr_data` | `LMR4Dvar/P2k_BH_T12k_-500_2000_nc_only/{tas,SST,OHC300,OHC300_2000}/<model>.nc`: quarterly fields, -500 to 2000, one mean reconstruction per LIM prior (5 models) | 33 GB (tas only: 5.3 GB) | [Zenodo](https://zenodo.org/records/24408148) |
 | HadCRUT5 ([Morice et al., 2021](https://doi.org/10.1029/2019JD032361)): v5.0.0.0, v5.0.1.0, v5.0.2.0, v5.1.0.0, v5.2.0.0 | `hadcrut5_data` | `HadCRUT.<version>.analysis.anomalies.ensemble_mean.nc`; for v5.0.0.0, v5.1.0.0 and v5.2.0.0 also `HadCRUT.<version>.analysis.ensemble_series.{global,northern_hemisphere}.monthly.nc` (200-member area-mean series, for `series()`) | ~30 MB per version (series: 2 MB each) | [Met Office](https://www.metoffice.gov.uk/hadobs/hadcrut5/) |
 | CRUTEM5 ([Osborn et al., 2021](https://doi.org/10.1029/2019JD032352)): v5.0.2.0 | `crutem5_data` | `CRUTEM.5.0.2.0.anomalies.nc` | 12 MB | [Met Office](https://www.metoffice.gov.uk/hadobs/crutem5/) |
 | Berkeley Earth land TAVG, 1x1 deg ([Rohde and Hausfather, 2020](https://doi.org/10.5194/essd-12-3469-2020)): build 2025-01-09 | `berkeley_earth_data` | `Complete_TAVG_LatLong1.nc` | 190 MB | [Berkeley Earth](https://berkeleyearth.org/data/) |
