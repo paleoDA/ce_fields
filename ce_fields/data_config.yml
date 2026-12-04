@@ -135,7 +135,7 @@ files:
     description: "CMIP6 MRI-ESM2-0 historical r1i1000p1f1 monthly tas (1850–2014) — branched from the actual past1000/past2k Dec-1849 restart, replacing the PiControl-branched r1i1p1f1 member"
 
   # Last Millennium Reanalysis (LMR) temperature field reconstructions:
-  # v2.1, Online and Seasonal. See ce_fields/lmr.py.
+  # v2.1, Online, Seasonal and 4D-Var (2026). See ce_fields/lmr.py.
   lmr_v2_1_tas_mean:
     path: "{lmr_data}/LMRv2.1/air_MCruns_ensemble_mean_LMRv2.1.nc"
     description: "LMR v2.1 ensemble mean spatial tas field"
@@ -171,6 +171,28 @@ files:
   lmr_online_gmst:
     path: "{lmr_data}/LMRonline/production_ccsm4_pagesv2_wCoral_gis_seaslinobj_online_20m20sOHC_past1000/tas_sfc_indices.nc"
     description: "LMR Online GMST and regional indices (mc_iteration=50, ensemble_member=100, year=1001)"
+
+  # LMR4D-Var v0.1 (Meng et al., 2026, AGU Advances), a PRELIMINARY release
+  # for methodological validation, not the final product: P2k_BH_T12k
+  # configuration (PAGES2k + boreholes + Temp12k), -500 to 2000 (astronomical
+  # years), quarterly, 2 deg. One mean reconstruction per LIM prior model
+  # (CCSM4, CESM-LME, MPI-ESM-P, MPI-ESM1-2-LR, MRI-ESM2-0); LMR.from_version
+  # stacks them along a `model` dimension. https://zenodo.org/records/24408148
+  lmr_4dvar_2026_tas_mean:
+    path: "{lmr_data}/LMR4Dvar/P2k_BH_T12k_-500_2000_nc_only/tas/*.nc"
+    description: "LMR-4Dvar_2026 (LMR4D-Var v0.1, preliminary) tas anomaly field, one file per prior model"
+
+  lmr_4dvar_2026_sst_mean:
+    path: "{lmr_data}/LMR4Dvar/P2k_BH_T12k_-500_2000_nc_only/SST/*.nc"
+    description: "LMR-4Dvar_2026 (LMR4D-Var v0.1, preliminary) SST (tos) anomaly field, one file per prior model"
+
+  lmr_4dvar_2026_ohc300_mean:
+    path: "{lmr_data}/LMR4Dvar/P2k_BH_T12k_-500_2000_nc_only/OHC300/*.nc"
+    description: "LMR-4Dvar_2026 (LMR4D-Var v0.1, preliminary) 0-300 m ocean heat content anomaly (J m-2), one file per prior model"
+
+  lmr_4dvar_2026_ohc300_2000_mean:
+    path: "{lmr_data}/LMR4Dvar/P2k_BH_T12k_-500_2000_nc_only/OHC300_2000/*.nc"
+    description: "LMR-4Dvar_2026 (LMR4D-Var v0.1, preliminary) 300-2000 m ocean heat content anomaly (J m-2), one file per prior model"
 
   # Neukom et al. (2019, Nature) global gridded Common Era temperature field
   # reconstructions — six methods, each a 100-member ensemble, 5° resolution,
@@ -439,6 +461,7 @@ plot_styles:
     lmr_v2_1: "#1f77b4"      # Blue - published 2019
     lmr_online: "#be0119"    # Scarlet - published 2021
     lmr_seasonal: "#ff7f0e"  # Orange - published 2025
+    lmr_4dvar_2026: "#2ca02c"  # Green - LMR4D-Var v0.1, preliminary (2026)
 
     # Neukom et al. (2019) multi-method field reconstructions (validated
     # distinct from each other and from the LMR colors with the dataviz
