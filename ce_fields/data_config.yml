@@ -461,7 +461,11 @@ plot_styles:
     lmr_v2_1: "#1f77b4"      # Blue - published 2019
     lmr_online: "#be0119"    # Scarlet - published 2021
     lmr_seasonal: "#ff7f0e"  # Orange - published 2025
-    lmr_4dvar_2026: "#2ca02c"  # Green - LMR4D-Var v0.1, preliminary (2026)
+    # Deep purple - LMR4D-Var v0.1, preliminary (2026). Validated (dataviz
+    # skill's validate_palette.js, pairwise) against the LMR, Neukom,
+    # instrumental, PMIP4 (#2ca02c, warmth_and_trends) and IPCC SSP colors:
+    # worst normal-vision dE 16.7 (Neukom CCA), worst CVD dE 11.6 (LMR v2.1)
+    lmr_4dvar_2026: "#6b2c91"
 
     # Neukom et al. (2019) multi-method field reconstructions (validated
     # distinct from each other and from the LMR colors with the dataviz
