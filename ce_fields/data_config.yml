@@ -484,5 +484,8 @@ plot_styles:
     berkeley_earth: "yellowgreen"
     dcent_i: "yellowgreen"
 
+    # PMIP4 multi-model ensemble (from warmth_and_trends' data_config.yml, 2026-12-15)
+    pmip4: "#2ca02c"         # Green
+
 # Current environment (can be overridden)
 current_environment: "laptop"
