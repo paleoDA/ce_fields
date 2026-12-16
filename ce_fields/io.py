@@ -61,6 +61,14 @@ def regrid_conservative(
     return regridder(source_da, keep_attrs=True)
 
 
+def regrid_to(da: xr.DataArray, target: xr.DataArray) -> xr.DataArray:
+    """Conservatively regrid `da` (any leading dims, then lat, lon) onto `target`'s lat/lon,
+    e.g. LMR's 2 deg fields onto DCENT-I's 5 deg grid. Meant for coarsening, never refining:
+    going the other way would invent detail the target product does not have.
+    (From warmth_and_trends/instrumental_splice.py, 2026-12-15.)"""
+    return regrid_conservative(da, target['lat'], target['lon'])
+
+
 def stitch_annual_tas(
     paleo_da: xr.DataArray,
     hist_da: xr.DataArray,
